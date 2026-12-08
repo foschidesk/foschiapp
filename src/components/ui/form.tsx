@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { parseNextRedirect } from "@/lib/next-redirect";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -47,6 +49,7 @@ export function Form({
     Record<string, string> | undefined
   >();
   const formRef = React.useRef<HTMLFormElement>(null);
+  const router = useRouter();
 
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -66,7 +69,27 @@ export function Form({
         formRef.current?.reset();
         onSuccess?.();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Ocurrió un error inesperado.");
+        // Never swallow Next.js redirects — navigate explicitly.
+        const redirect = parseNextRedirect(err);
+        if (redirect) {
+          if (redirect.type === "replace") router.replace(redirect.url);
+          else router.push(redirect.url);
+          return;
+        }
+        // NEXT_HTTP_ACCESS_FALLBACK / abort noise → friendly copy
+        const digest =
+          typeof err === "object" && err && "digest" in err
+            ? String((err as { digest?: unknown }).digest ?? "")
+            : "";
+        if (digest.startsWith("NEXT_HTTP")) {
+          setError("No se encontró la página solicitada.");
+          return;
+        }
+        setError(
+          err instanceof Error && err.message && err.message !== "NEXT_REDIRECT"
+            ? err.message
+            : "Ocurrió un error inesperado. Intentá nuevamente."
+        );
       }
     });
   };

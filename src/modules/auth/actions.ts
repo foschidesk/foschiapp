@@ -27,7 +27,7 @@ export async function loginAction(
   const supabase = await supabaseRequired();
   if (!supabase) return fail("Servicio no configurado.");
 
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data, error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,
     password: parsed.data.password,
   });
@@ -45,8 +45,19 @@ export async function loginAction(
 
   const next = formData.get("next");
   const nextPath = typeof next === "string" && next.startsWith("/") ? next : null;
+  if (nextPath) redirect(nextPath);
 
-  redirect(nextPath ?? "/admin");
+  // No active company yet → onboarding (avoids /admin → /onboarding hop
+  // that can surface as React #441 if the RSC redirect is mishandled).
+  const { data: membership } = await supabase
+    .from("company_members")
+    .select("company_id")
+    .eq("user_id", data.user.id)
+    .eq("status", "active")
+    .limit(1)
+    .maybeSingle();
+
+  redirect(membership ? "/admin" : "/onboarding");
 }
 
 export async function registerAction(
