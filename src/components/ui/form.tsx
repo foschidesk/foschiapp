@@ -1,0 +1,112 @@
+"use client";
+
+import * as React from "react";
+import { cn } from "@/lib/utils";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+/**
+ * Accepts both signatures:
+ *  - 2-arg useActionState style: (prev, formData) => Promise<ActionResult>
+ *  - 1-arg plain style:           (formData) => Promise<ActionResult | void>
+ * Uses `any` for prev/result so any ActionResult<T> is assignable (strict
+ * function parameter variance would otherwise reject them).
+ */
+export type FormAction =
+  | ((prev: any, formData: FormData) => Promise<any>)
+  | ((formData: FormData) => Promise<any>);
+
+function isTwoArg(action: FormAction): action is (
+  prev: any,
+  formData: FormData
+) => Promise<any> {
+  return action.length >= 2;
+}
+
+/**
+ * Client-side form wrapper around a server action.
+ * Handles: pending state, action result (ok/error), field errors, toast.
+ */
+export function Form({
+  action,
+  onSuccess,
+  successMessage,
+  children,
+  className,
+  ...props
+}: {
+  action: FormAction;
+  onSuccess?: () => void;
+  successMessage?: string;
+  children: React.ReactNode;
+  className?: string;
+} & Omit<React.FormHTMLAttributes<HTMLFormElement>, "action">) {
+  const [pending, startTransition] = React.useTransition();
+  const [error, setError] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<
+    Record<string, string> | undefined
+  >();
+  const formRef = React.useRef<HTMLFormElement>(null);
+
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    setError(null);
+    setFieldErrors(undefined);
+    startTransition(async () => {
+      try {
+        const result = isTwoArg(action)
+          ? await action(undefined, formData)
+          : await (action as (fd: FormData) => Promise<any>)(formData);
+        if (result && result.ok === false) {
+          setError(result.error ?? "Ocurrió un error.");
+          setFieldErrors(result.fieldErrors);
+          return;
+        }
+        formRef.current?.reset();
+        onSuccess?.();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Ocurrió un error inesperado.");
+      }
+    });
+  };
+
+  return (
+    <form
+      ref={formRef}
+      onSubmit={onSubmit}
+      className={cn("space-y-4", className)}
+      noValidate
+      {...props}
+    >
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
+        >
+          {error}
+        </div>
+      )}
+      <FieldErrors errors={fieldErrors} />
+      <fieldset disabled={pending} className="contents">
+        {children}
+      </fieldset>
+      {successMessage && !error && pending && (
+        <span className="sr-only" aria-live="polite">
+          {successMessage}
+        </span>
+      )}
+    </form>
+  );
+}
+
+function FieldErrors({ errors }: { errors?: Record<string, string> }) {
+  if (!errors || Object.keys(errors).length === 0) return null;
+  return (
+    <ul className="sr-only" aria-live="polite">
+      {Object.entries(errors).map(([k, v]) => (
+        <li key={k}>{v}</li>
+      ))}
+    </ul>
+  );
+}
