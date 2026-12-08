@@ -1,14 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { useActionState } from "react";
 import { createCompanyAction } from "@/modules/company/actions";
 import { slugify } from "@/lib/utils";
 import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Alert } from "@/components/ui/page-header";
+import type { ActionResult } from "@/lib/actions";
 
 interface Template {
   key: string;
@@ -48,17 +47,16 @@ export function OnboardingFlow({
   templates: Template[];
   userEmail: string;
 }) {
-  const [state, formAction, pending] = useActionState(
-    createCompanyAction,
-    undefined
-  );
+  // Form invokes server actions as (prev, formData). Do NOT wrap with
+  // useActionState here — that formAction only accepts FormData as arg0,
+  // so Form's (undefined, formData) call delivered undefined to the server.
+  const [fieldErrors, setFieldErrors] = React.useState<
+    Record<string, string> | undefined
+  >();
   const [name, setName] = React.useState("");
   const [slug, setSlug] = React.useState("");
   const [slugTouched, setSlugTouched] = React.useState(false);
   const [template, setTemplate] = React.useState(templates[0]?.key ?? "custom");
-
-  const fieldErrors =
-    state && state.ok === false ? state.fieldErrors : undefined;
 
   return (
     <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
@@ -72,13 +70,16 @@ export function OnboardingFlow({
         </p>
       </div>
 
-      {state && state.ok === false && state.error && (
-        <div className="mb-4">
-          <Alert>{state.error}</Alert>
-        </div>
-      )}
-
-      <Form action={formAction as never} className="space-y-5">
+      <Form
+        action={createCompanyAction}
+        onResult={(result) => {
+          const r = result as ActionResult | undefined;
+          setFieldErrors(
+            r && r.ok === false ? r.fieldErrors : undefined
+          );
+        }}
+        className="space-y-5"
+      >
         <div>
           <p className="mb-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
             Plantilla de negocio
@@ -166,7 +167,7 @@ export function OnboardingFlow({
           />
         </div>
 
-        <Button type="submit" loading={pending} className="w-full">
+        <Button type="submit" className="w-full">
           Crear empresa y continuar
         </Button>
       </Form>

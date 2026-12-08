@@ -34,6 +34,7 @@ export type FormAction =
 export function Form({
   action,
   onSuccess,
+  onResult,
   successMessage,
   children,
   className,
@@ -41,6 +42,8 @@ export function Form({
 }: {
   action: FormAction;
   onSuccess?: () => void;
+  /** Receives the ActionResult (or undefined on redirect/throw) so parents can show field errors. */
+  onResult?: (result: unknown) => void;
   successMessage?: string;
   children: React.ReactNode;
   className?: string;
@@ -64,6 +67,7 @@ export function Form({
           prev: unknown,
           formData: FormData
         ) => Promise<any>)(undefined, formData);
+        onResult?.(result);
         if (result && result.ok === false) {
           setError(result.error ?? "Ocurrió un error.");
           setFieldErrors(result.fieldErrors);
