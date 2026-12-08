@@ -18,12 +18,14 @@ export type FormAction =
   | ((prev: any, formData: FormData) => Promise<any>)
   | ((formData: FormData) => Promise<any>);
 
-function isTwoArg(action: FormAction): action is (
-  prev: any,
-  formData: FormData
-) => Promise<any> {
-  return action.length >= 2;
-}
+/**
+ * Server references from createServerReference always report `.length === 0`,
+ * so arity-dispatch wrongly treated every action as 1-arg and called
+ * `action(formData)` — 2-arg actions then received formData as `prev` and
+ * `undefined` as formData (prod 500 / digest 3226533999 on login).
+ * Always invoke the useActionState convention: (prev, formData).
+ * One-arg Form actions must accept `(_prev, formData)` as well.
+ */
 
 /**
  * Client-side form wrapper around a server action.
@@ -58,9 +60,10 @@ export function Form({
     setFieldErrors(undefined);
     startTransition(async () => {
       try {
-        const result = isTwoArg(action)
-          ? await action(undefined, formData)
-          : await (action as (fd: FormData) => Promise<any>)(formData);
+        const result = await (action as (
+          prev: unknown,
+          formData: FormData
+        ) => Promise<any>)(undefined, formData);
         if (result && result.ok === false) {
           setError(result.error ?? "Ocurrió un error.");
           setFieldErrors(result.fieldErrors);

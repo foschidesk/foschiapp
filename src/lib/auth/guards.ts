@@ -67,6 +67,9 @@ export function parseForm<T extends z.ZodTypeAny>(
 ):
   | { ok: true; data: z.infer<T> }
   | { ok: false; errors: Record<string, string> } {
+  if (!(formData instanceof FormData)) {
+    return { ok: false, errors: { _: "Datos de formulario inválidos." } };
+  }
   const raw: Record<string, unknown> = {};
   for (const [key, value] of formData.entries()) {
     if (value instanceof File) continue;

@@ -47,6 +47,12 @@ export async function proxy(request: NextRequest) {
     },
   });
 
+  // Server-action POSTs must reach the action handler — never redirect them
+  // (a 307 on Next-Action POST breaks the client and surfaces as 500).
+  const isServerAction =
+    request.headers.has("next-action") ||
+    request.headers.has("next-action-state");
+
   // Refresh session (validates JWT against Supabase).
   const {
     data: { user },
@@ -57,20 +63,20 @@ export async function proxy(request: NextRequest) {
 
   // Already logged in → away from auth pages (except reset-password which
   // requires a recovery session, so we allow it).
-  if (user && pathname === "/login") {
+  if (!isServerAction && user && pathname === "/login") {
     const url = request.nextUrl.clone();
     url.pathname = "/admin";
     url.search = "";
     return NextResponse.redirect(url);
   }
-  if (user && pathname === "/register") {
+  if (!isServerAction && user && pathname === "/register") {
     const url = request.nextUrl.clone();
     url.pathname = "/onboarding";
     url.search = "";
     return NextResponse.redirect(url);
   }
 
-  if (!user && isProtected) {
+  if (!isServerAction && !user && isProtected) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = `next=${encodeURIComponent(pathname)}`;

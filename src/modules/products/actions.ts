@@ -162,7 +162,10 @@ export async function deleteProductAction(formData: FormData): Promise<ActionRes
 }
 
 /** Manual stock adjustment → writes a stock_movement (trigger syncs qty). */
-export async function adjustStockAction(formData: FormData): Promise<ActionResult> {
+export async function adjustStockAction(
+  _prev: unknown,
+  formData: FormData
+): Promise<ActionResult> {
   const guard = await guardAction("inventory", "create");
   if (!guard.ok) return fail(guard.error);
 
