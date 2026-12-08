@@ -3,11 +3,11 @@
 import * as React from "react";
 import { AdminSidebar } from "@/components/layout/admin-sidebar";
 import { AdminTopbar } from "@/components/layout/admin-topbar";
-import type { NavItem } from "@/modules/navigation/registry";
+import { buildNav } from "@/modules/navigation/registry";
 
 /** Client shell: sidebar + topbar + content area. */
 export function AdminShell({
-  navItems,
+  enabledKeys,
   companyName,
   companies,
   activeCompanyId,
@@ -15,7 +15,8 @@ export function AdminShell({
   primaryColor,
   children,
 }: {
-  navItems: NavItem[];
+  /** Enabled module keys from the server — icons resolve here (client-only). */
+  enabledKeys: string[];
   companyName: string;
   companies: Array<{ id: string; name: string; slug: string }>;
   activeCompanyId: string;
@@ -23,6 +24,8 @@ export function AdminShell({
   primaryColor: string;
   children: React.ReactNode;
 }) {
+  const navItems = React.useMemo(() => buildNav(enabledKeys), [enabledKeys]);
+
   // Apply tenant brand color as CSS variable for this session.
   React.useEffect(() => {
     if (/^#[0-9a-fA-F]{6}$/.test(primaryColor)) {

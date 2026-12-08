@@ -6,7 +6,6 @@ import {
 } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { AdminShell } from "./admin-shell";
-import { buildNav } from "@/modules/navigation/registry";
 
 export const metadata = {
   title: "Panel administrativo",
@@ -38,8 +37,9 @@ export default async function AdminLayout({
     .eq("company_id", company.id)
     .eq("enabled", true);
 
+  // Only serializable keys cross the RSC boundary — icon components must
+  // be resolved on the client (AdminShell) or React #441 breaks /admin.
   const enabledKeys = (moduleRows ?? []).map((r) => r.module_key);
-  const navItems = buildNav(enabledKeys);
 
   // Companies the user can switch to.
   const { data: memberships } = await supabase
@@ -63,7 +63,7 @@ export default async function AdminLayout({
 
   return (
     <AdminShell
-      navItems={navItems}
+      enabledKeys={enabledKeys}
       companyName={company.name}
       companies={companies}
       activeCompanyId={company.id}
